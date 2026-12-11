@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10b981" />
+  <title>Booster — Personal Local Hub</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icon.svg" alt="Booster" class="brand-icon" />
+        <div>
+          <h1>Booster</h1>
+          <span class="subtitle" id="device-label-display">Local Hub</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="lock-master-btn" class="btn btn-sm btn-secondary hidden" title="Lock Master Session">
+          Lock
+        </button>
+        <button id="install-app-btn" class="btn btn-sm btn-primary" title="Install Booster on this device">
+          Install App
+        </button>
+        <div id="sync-status-pill" class="status-pill offline" title="Local Wi-Fi Channel Status">
+          <span class="dot"></span>
+          <span id="sync-status-text">Connecting...</span>
+        </div>
+        <button id="sync-now-btn" class="btn btn-sm btn-secondary" title="Sync now with Laptop/Wi-Fi">
+          Sync
+        </button>
+      </div>
+    </header>
+
+    <!-- Active Reminder Banner -->
+    <div id="reminder-banner" class="reminder-banner hidden">
+      <div class="reminder-banner-content">
+        <strong id="reminder-banner-title">Reminder</strong>
+        <span id="reminder-banner-body"></span>
+      </div>
+      <button id="reminder-dismiss-btn" class="btn btn-sm btn-primary">Done / Dismiss</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- TAB 1: QUICK DROP & VAULT -->
+      <section id="tab-vault" class="tab-panel active">
+        <div class="composer-card">
+          <div class="composer-top">
+            <input id="note-title-input" type="text" class="input-title" placeholder="Optional title (e.g. Bank details, Meeting link, PDF)..." />
+            <div class="composer-badges">
+              <label class="pin-toggle" title="Pin to top">
+                <input id="note-pin-input" type="checkbox" />
+                <span>Pin</span>
+              </label>
+            </div>
+          </div>
+          <textarea id="note-content-input" rows="3" placeholder="Drop any text, message, link, or important note here... (Ctrl+Enter to save)"></textarea>
+          <div class="composer-actions">
+            <div class="composer-left">
+              <input id="note-tags-input" type="text" class="input-tags" placeholder="Tags: work, ids, receipts" />
+              <label class="btn btn-secondary btn-sm file-btn">
+                Attach File / Doc
+                <input id="file-upload-input" type="file" multiple hidden />
+              </label>
+            </div>
+            <button id="save-note-btn" class="btn btn-primary">Save to Vault</button>
+          </div>
+          <div id="dropzone-hint" class="dropzone-hint">Tip: You can also drag &amp; drop files anywhere here</div>
+        </div>
+
+        <div class="toolbar">
+          <input id="vault-search" type="search" class="search-input" placeholder="Search notes, text, filenames, tags..." />
+          <div class="filter-chips" id="vault-filters">
+            <button class="chip active" data-filter="all">All</button>
+            <button class="chip" data-filter="pinned">Pinned</button>
+            <button class="chip" data-filter="text">Notes &amp; Text</button>
+            <button class="chip" data-filter="file">Documents &amp; Files</button>
+          </div>
+        </div>
+
+        <div id="vault-list" class="vault-list"></div>
+      </section>
+
+      <!-- TAB 2: TO-DO & REMINDERS -->
+      <section id="tab-todos" class="tab-panel">
+        <div class="card">
+          <h2 class="section-title">Add Task or Reminder</h2>
+          <div class="todo-form">
+            <input id="todo-title-input" type="text" placeholder="What do you need to do?" />
+            <div class="todo-form-row">
+              <select id="todo-priority-input">
+                <option value="medium">Medium Priority</option>
+                <option value="high">High Priority</option>
+                <option value="low">Low Priority</option>
+              </select>
+              <input id="todo-due-input" type="datetime-local" title="Reminder date & time" />
+              <label class="checkbox-inline" title="Repeats every day and tracks your daily completion streak">
+                <input id="todo-daily-input" type="checkbox" />
+                <span>Common Daily Task</span>
+              </label>
+              <button id="add-todo-btn" class="btn btn-primary">Add Task</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="card">
+            <div class="section-header">
+              <h2 class="section-title">Common Daily Tasks</h2>
+              <span id="daily-progress-badge" class="badge">0 / 0 today</span>
+            </div>
+            <p class="muted-text">Recurring daily habits &amp; tasks. Check them off every day to record your daily progress.</p>
+            <div id="daily-todo-list" class="todo-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h2 class="section-title">To-Do &amp; Reminders</h2>
+              <button id="enable-notif-btn" class="btn btn-sm btn-secondary">Enable Alerts</button>
+            </div>
+            <div id="normal-todo-list" class="todo-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FOCUS TIMER & DAILY DATA -->
+      <section id="tab-focus" class="tab-panel">
+        <div class="split-grid">
+          <div class="card focus-card">
+            <h2 class="section-title">Focus Timer</h2>
+            <div class="timer-presets">
+              <button class="chip active" data-mins="25">25m Pomodoro</button>
+              <button class="chip" data-mins="45">45m Deep Work</button>
+              <button class="chip" data-mins="15">15m Sprint</button>
+              <input id="custom-mins-input" type="number" min="1" max="180" value="25" class="mini-input" title="Custom minutes" />
+            </div>
+
+            <div class="timer-ring">
+              <div id="timer-display" class="timer-digits">25:00</div>
+              <div id="timer-state-label" class="muted-text">Ready to focus</div>
+            </div>
+
+            <div class="focus-label-row">
+              <input id="focus-label-input" type="text" placeholder="What are you focusing on?" />
+              <select id="focus-todo-select">
+                <option value="">-- Link a task (optional) --</option>
+              </select>
+            </div>
+
+            <div class="timer-controls">
+              <button id="timer-start-btn" class="btn btn-primary">Start Focus</button>
+              <button id="timer-pause-btn" class="btn btn-secondary" disabled>Pause</button>
+              <button id="timer-complete-btn" class="btn btn-secondary" disabled>Save &amp; Finish</button>
+              <button id="timer-reset-btn" class="btn btn-ghost">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Daily Focus &amp; Task Data</h2>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="stat-value" id="stat-today-mins">0m</span>
+                <span class="stat-label">Focus Today</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value" id="stat-today-sessions">0</span>
+                <span class="stat-label">Sessions Today</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-value" id="stat-daily-done">0/0</span>
+                <span class="stat-label">Daily Tasks</span>
+              </div>
+            </div>
+
+            <h3 class="sub-heading">Last 7 Days Focus</h3>
+            <div id="focus-chart" class="focus-chart"></div>
+
+            <h3 class="sub-heading">Recent Focus Sessions</h3>
+            <div id="focus-history-list" class="focus-history"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CODE-GATED CHAT -->
+      <section id="tab-chat" class="tab-panel">
+        <div id="chat-lobby-card" class="card">
+          <h2 class="section-title">Private Paired-Device Chat</h2>
+          <p class="muted-text">
+            Every chat opens with a <strong>fresh one-time code</strong>. Start a new chat to get a code for your friend / paired device, or enter a code to join.
+          </p>
+          <div class="split-grid" style="margin-top:12px;">
+            <div class="stat-box" style="text-align:left; padding:14px;">
+              <strong>Start New Chat</strong>
+              <input id="chat-new-title" type="text" placeholder="Optional chat topic..." style="margin:8px 0;" />
+              <button id="chat-create-btn" class="btn btn-primary" style="width:100%;">Start &amp; Generate New Code</button>
+            </div>
+            <div class="stat-box" style="text-align:left; padding:14px;">
+              <strong>Join Existing Chat</strong>
+              <input id="chat-join-code" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit chat code" style="margin:8px 0;" />
+              <button id="chat-join-btn" class="btn btn-secondary" style="width:100%;">Join Chat</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="chat-room-card" class="card hidden">
+          <div class="section-header">
+            <div>
+              <h2 id="chat-room-title" class="section-title" style="margin-bottom:2px;">Private Chat</h2>
+              <span class="muted-text small">Session Code: <strong id="chat-room-code" style="color:var(--accent);font-size:1rem;">------</strong></span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="chat-copy-code-btn" class="btn btn-sm btn-secondary">Copy Code</button>
+              <button id="chat-close-btn" class="btn btn-sm btn-danger">End Chat</button>
+            </div>
+          </div>
+
+          <div id="chat-messages-box" class="chat-box"></div>
+
+          <div class="todo-form-row">
+            <input id="chat-msg-input" type="text" placeholder="Type a message..." style="flex:1;" />
+            <label class="btn btn-secondary btn-sm file-btn">
+              Send File
+              <input id="chat-file-input" type="file" hidden />
+            </label>
+            <button id="chat-send-btn" class="btn btn-primary">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: WI-FI SYNC & SHARE -->
+      <section id="tab-sync" class="tab-panel">
+        <div id="server-offline-warning" class="reminder-banner hidden" style="border-radius:12px; margin-bottom:16px;">
+          <div class="reminder-banner-content">
+            <strong>Laptop Server is Not Running</strong>
+            <span>Your phone cannot connect until you start <code>start-booster.bat</code> on your laptop and keep that window open.</span>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="card">
+            <h2 class="section-title">Connect Phone on Same Wi-Fi</h2>
+            <p class="muted-text">
+              Your data stays 100% local on your laptop — never published or hosted online.
+              Connect your phone to the same Wi-Fi and scan this QR code or open the URL below:
+            </p>
+            <div class="qr-box">
+              <img id="wifi-qr-img" src="/api/qr" alt="Wi-Fi QR Code" class="qr-img" />
+              <div class="wifi-urls">
+                <div class="url-row">
+                  <code id="primary-lan-url">Loading...</code>
+                  <button id="copy-lan-url-btn" class="btn btn-sm btn-primary">Copy URL</button>
+                </div>
+                <div id="all-lan-urls" class="muted-text small"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Local Channel &amp; Offline Sync</h2>
+            <div class="sync-details">
+              <div class="detail-row">
+                <span>Channel Status:</span>
+                <strong id="sync-detail-status">Checking...</strong>
+              </div>
+              <div class="detail-row">
+                <span>Offline Queue (waiting to sync):</span>
+                <strong id="offline-queue-count">0 items</strong>
+              </div>
+              <div class="detail-row">
+                <span>This Device Name:</span>
+                <div class="inline-edit">
+                  <input id="device-name-input" type="text" placeholder="e.g. My Laptop or My Phone" />
+                  <button id="save-device-name-btn" class="btn btn-sm btn-secondary">Save</button>
+                </div>
+              </div>
+              <div class="detail-row">
+                <span>Laptop Sync URL (if Wi-Fi / BT IP changed):</span>
+                <div class="inline-edit">
+                  <input id="server-url-input" type="url" placeholder="e.g. http://192.168.1.5:3456" />
+                  <button id="save-server-url-btn" class="btn btn-sm btn-secondary">Connect</button>
+                  <button id="auto-find-server-btn" class="btn btn-sm btn-primary">Auto-Find</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sync-actions">
+              <button id="manual-sync-btn" class="btn btn-primary">Sync Now</button>
+              <a id="export-backup-link" href="/api/export" class="btn btn-secondary" download>Export Backup (JSON)</a>
+            </div>
+
+            <div id="master-devices-section" class="hidden" style="margin-top:16px;">
+              <div class="section-header">
+                <h3 class="sub-heading" style="margin:0;">Authorized Devices (Isolated Access)</h3>
+                <button id="open-pair-modal-btn" class="btn btn-sm btn-primary">+ Pair New Device</button>
+              </div>
+              <p class="muted-text small">Only devices you approve via 2-way verification can access your notes, files, and tasks.</p>
+              <div id="authorized-devices-list" class="peers-list" style="margin-top:8px;"></div>
+
+              <div class="section-header" style="margin-top:18px;">
+                <h3 class="sub-heading" style="margin:0;">Temporary Guest Access Links</h3>
+                <button id="open-temp-share-btn" class="btn btn-sm btn-secondary">+ Create Temp Link</button>
+              </div>
+              <p class="muted-text small">Share a particular file, all files, or all files &amp; chats temporarily with expiry.</p>
+              <div id="temp-shares-list" class="peers-list" style="margin-top:8px;"></div>
+
+              <div class="section-header" style="margin-top:18px;">
+                <h3 class="sub-heading" style="margin:0;">Pending Deletion Approvals</h3>
+                <span id="pending-deletions-count" class="badge hidden">0</span>
+              </div>
+              <p class="muted-text small">Child devices must get your approval before deleting any file, note, or chat message.</p>
+              <div id="pending-deletions-list" class="peers-list" style="margin-top:8px;"></div>
+            </div>
+
+            <h3 class="sub-heading">Connected Devices Right Now</h3>
+            <div id="peers-list" class="peers-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Connect via Bluetooth (No Wi-Fi Needed)</h2>
+          <p class="muted-text">
+            If your Wi-Fi router blocks device-to-device connections, you can connect your phone and laptop directly over <strong>Bluetooth Tethering (PAN)</strong>:
+          </p>
+          <ol class="muted-text small" style="padding-left:18px; margin:6px 0;">
+            <li>Pair your Phone and Laptop in Windows <strong>Bluetooth Settings</strong>.</li>
+            <li>On your Phone, go to <strong>Settings &rarr; Hotspot &amp; tethering &rarr; Turn ON Bluetooth tethering</strong>.</li>
+            <li>On Windows, open <strong>Control Panel &rarr; Devices and Printers</strong>, right-click your phone &rarr; <strong>Connect using &rarr; Access point</strong>.</li>
+            <li>Refresh this page: a <strong>Bluetooth</strong> URL will appear above. Scan or open it on your phone!</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <h2 class="section-title">Download / Install App on Phone &amp; Laptop</h2>
+            <button id="install-app-btn-2" class="btn btn-sm btn-primary">Install Now</button>
+          </div>
+          <p class="muted-text">
+            Booster is an installable offline-capable web app (PWA). Install it like a native app without any app store:
+          </p>
+          <div id="pwa-install-diag" class="stat-box" style="text-align:left; padding:12px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="pwa-diag-text" class="muted-text small">Checking browser install status...</span>
+              <button id="copy-origin-btn" class="btn btn-sm btn-secondary">Copy Origin</button>
+            </div>
+          </div>
+          <div class="split-grid">
+            <div class="stat-box" style="text-align:left; padding:12px;">
+              <strong>Laptop (Chrome / Edge)</strong>
+              <p class="muted-text small">
+                Open <code>http://localhost:3456</code> and click <strong>Install App</strong> above (or the install icon in your address bar). It creates a standalone Desktop/Start Menu app.
+              </p>
+            </div>
+            <div class="stat-box" style="text-align:left; padding:12px;">
+              <strong>Android Phone (Chrome)</strong>
+              <p class="muted-text small">
+                Tap <strong>&#8942; &rarr; Add to Home screen &rarr; Create shortcut</strong> (choose <em>Create shortcut</em>, not <em>Install</em> — Chrome's WebAPK installer cannot reach private Wi-Fi IPs and shows "This app cannot be installed").<br/>
+                <em>Tip:</em> Samsung Internet, Firefox, or Edge on Android can also install local Wi-Fi apps directly.
+              </p>
+            </div>
+            <div class="stat-box" style="text-align:left; padding:12px;">
+              <strong>iPhone / iPad (Safari)</strong>
+              <p class="muted-text small">
+                Open the Wi-Fi URL in Safari, tap the <strong>Share</strong> button &rarr; <strong>Add to Home Screen</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- TAB 6: SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="split-grid">
+          <div class="card">
+            <h2 class="section-title">Theme &amp; Accent Color</h2>
+            <p class="muted-text small">Emerald Green is the default peaceful dark theme. Pick any accent color you like:</p>
+            <div class="swatch-row" id="theme-swatches">
+              <button class="color-swatch active" data-color="#10b981" style="background:#10b981;" title="Emerald Green (Default)"></button>
+              <button class="color-swatch" data-color="#14b8a6" style="background:#14b8a6;" title="Ocean Teal"></button>
+              <button class="color-swatch" data-color="#22c55e" style="background:#22c55e;" title="Forest Green"></button>
+              <button class="color-swatch" data-color="#eab308" style="background:#eab308;" title="Warm Amber"></button>
+              <button class="color-swatch" data-color="#38bdf8" style="background:#38bdf8;" title="Sky Blue"></button>
+              <button class="color-swatch" data-color="#f43f5e" style="background:#f43f5e;" title="Rosewood"></button>
+              <label class="btn btn-sm btn-secondary" style="cursor:pointer;">
+                Custom Color
+                <input id="custom-theme-color" type="color" value="#10b981" style="width:28px;height:24px;padding:0;border:none;background:none;cursor:pointer;" />
+              </label>
+            </div>
+
+            <h3 class="sub-heading" style="margin-top:18px;">Text Color</h3>
+            <p class="muted-text small">Choose your preferred reading text color:</p>
+            <div class="swatch-row" id="text-color-swatches">
+              <button class="color-swatch active" data-color="#ecfdf5" style="background:#ecfdf5;" title="Soft Mint White (Default)"></button>
+              <button class="color-swatch" data-color="#ffffff" style="background:#ffffff;" title="Pure White"></button>
+              <button class="color-swatch" data-color="#e2e8f0" style="background:#e2e8f0;" title="Cool Slate"></button>
+              <button class="color-swatch" data-color="#fef3c7" style="background:#fef3c7;" title="Warm Cream"></button>
+              <button class="color-swatch" data-color="#bae6fd" style="background:#bae6fd;" title="Ice Blue"></button>
+              <button class="color-swatch" data-color="#fbcfe8" style="background:#fbcfe8;" title="Soft Rose"></button>
+              <label class="btn btn-sm btn-secondary" style="cursor:pointer;">
+                Custom Text
+                <input id="custom-text-color" type="color" value="#ecfdf5" style="width:28px;height:24px;padding:0;border:none;background:none;cursor:pointer;" />
+              </label>
+            </div>
+
+            <h3 class="sub-heading">Device Profile</h3>
+            <div class="sync-details">
+              <div class="detail-row">
+                <span>Role:</span>
+                <strong id="settings-role-badge">Device</strong>
+              </div>
+              <div class="detail-row">
+                <span>Device Name:</span>
+                <div class="inline-edit">
+                  <input id="settings-device-name" type="text" placeholder="Device Name" />
+                  <button id="settings-save-name-btn" class="btn btn-sm btn-secondary">Save</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Notifications, Focus &amp; Updates</h2>
+            <div class="sync-details">
+              <div class="detail-row">
+                <span>Reminder &amp; Focus Chime Sound</span>
+                <label class="checkbox-inline">
+                  <input id="setting-sound-toggle" type="checkbox" checked />
+                  <span>Enabled</span>
+                </label>
+              </div>
+              <div class="detail-row">
+                <span>Browser Push Alerts</span>
+                <button id="settings-notif-btn" class="btn btn-sm btn-secondary">Enable Alerts</button>
+              </div>
+              <div class="detail-row">
+                <span>Default Focus Minutes</span>
+                <input id="setting-default-focus" type="number" min="1" max="180" value="25" class="mini-input" />
+              </div>
+              <div class="detail-row">
+                <span>Installed App Version</span>
+                <strong id="settings-app-version">v1.1.0</strong>
+              </div>
+            </div>
+
+            <div class="sync-actions">
+              <button id="check-update-btn" class="btn btn-primary">Check for Updates</button>
+              <a id="settings-export-link" href="/api/export" class="btn btn-secondary" download>Export Backup (JSON)</a>
+              <button id="settings-lock-btn" class="btn btn-danger hidden">Lock Master</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom / Responsive Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="vault">
+        <span class="nav-icon">&#128221;</span>
+        <span>Vault</span>
+      </button>
+      <button class="nav-item" data-tab="todos">
+        <span class="nav-icon">&#9745;</span>
+        <span>To-Do</span>
+      </button>
+      <button class="nav-item" data-tab="focus">
+        <span class="nav-icon">&#9201;</span>
+        <span>Focus</span>
+      </button>
+      <button class="nav-item" data-tab="chat">
+        <span class="nav-icon">&#128172;</span>
+        <span>Chat</span>
+      </button>
+      <button class="nav-item" data-tab="sync">
+        <span class="nav-icon">&#128246;</span>
+        <span>Sync</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <span class="nav-icon">&#9881;</span>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- App Update Available Popup (All Devices) -->
+  <div id="app-update-modal" class="pair-overlay hidden">
+    <div class="pair-card">
+      <img src="/icon.svg" alt="Booster" style="width:48px;height:48px;border-radius:12px;" />
+      <h2 style="margin:10px 0 4px;">App Update Available</h2>
+      <p class="muted-text small">
+        A newer version (<strong id="update-new-version"></strong>) is ready on your laptop.<br/>
+        All your existing files, notes, tasks, and chats stay <strong>100% intact</strong>.
+      </p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+        <button id="apply-update-btn" class="btn btn-primary">Update Now</button>
+        <button id="dismiss-update-btn" class="btn btn-secondary">Later</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Master Laptop Setup / Login Overlay -->
+  <div id="master-auth-overlay" class="pair-overlay hidden">
+    <div class="pair-card">
+      <img src="/icon.svg" alt="Booster" style="width:48px;height:48px;border-radius:12px;" />
+      <h2 id="master-auth-title" style="margin:10px 0 4px;">Booster Login</h2>
+      <div class="role-tabs">
+        <button id="role-tab-master" class="chip active" type="button">Login as Master</button>
+        <button id="role-tab-child" class="chip" type="button">Login as Child Device</button>
+      </div>
+      <p id="master-auth-desc" class="muted-text small"></p>
+
+      <div id="master-setup-form" class="pair-form hidden">
+        <input id="master-setup-pass" type="password" placeholder="Create Master Passkey (min 4 chars)" />
+        <input id="master-setup-pass2" type="password" placeholder="Confirm Master Passkey" />
+        <button id="master-setup-btn" class="btn btn-primary">Set Master Passkey &amp; Generate Recovery Key</button>
+      </div>
+
+      <div id="master-recovery-box" class="hidden" style="margin-top:12px;">
+        <p class="small" style="color:var(--warning);">Save this unique Master Recovery Key somewhere safe:</p>
+        <div id="master-recovery-key-display" class="pair-code-big" style="font-size:1.1rem;letter-spacing:0.08em;"></div>
+        <button id="master-recovery-continue-btn" class="btn btn-primary" style="width:100%;">I Saved It — Enter Booster</button>
+      </div>
+
+      <div id="master-login-form" class="pair-form hidden">
+        <input id="master-login-secret" type="password" placeholder="Enter Master Passkey or Recovery Key" />
+        <button id="master-login-btn" class="btn btn-primary">Unlock Master Hub</button>
+      </div>
+
+      <p id="master-auth-error" class="small" style="color:var(--danger);margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <!-- Create Temporary Access Modal -->
+  <div id="temp-share-modal" class="pair-overlay hidden">
+    <div class="pair-card" style="text-align:left;">
+      <h2 style="margin:0 0 8px;">Create Temporary Access</h2>
+      <div class="pair-form">
+        <label class="small muted-text">Access Scope</label>
+        <select id="temp-share-scope">
+          <option value="file">Particular File / Note</option>
+          <option value="all_files">Entire Files &amp; Notes Vault</option>
+          <option value="all">Entire Files, Notes &amp; Active Chats</option>
+        </select>
+        <input id="temp-share-note-id" type="hidden" />
+        <input id="temp-share-label" type="text" placeholder="Label (e.g. For Friend)" />
+        <label class="small muted-text">Expires After</label>
+        <select id="temp-share-duration">
+          <option value="15">15 Minutes</option>
+          <option value="60" selected>1 Hour</option>
+          <option value="1440">24 Hours</option>
+        </select>
+        <button id="create-temp-share-confirm" class="btn btn-primary">Generate Temp Link</button>
+        <div id="temp-share-result" class="hidden">
+          <p class="small muted-text" style="margin:6px 0 4px;">Shareable Temporary URL:</p>
+          <div class="url-row">
+            <code id="temp-share-url-out"></code>
+            <button id="copy-temp-share-btn" class="btn btn-sm btn-primary">Copy</button>
+          </div>
+        </div>
+        <button id="close-temp-share-modal" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Isolated Guest View (for ?share=TOKEN) -->
+  <div id="guest-share-overlay" class="pair-overlay hidden" style="align-items:flex-start; overflow-y:auto;">
+    <div class="card" style="width:100%; max-width:760px; margin:20px auto;">
+      <div class="section-header">
+        <div>
+          <h2 id="guest-title" class="section-title" style="margin-bottom:2px;">Temporary Shared Access</h2>
+          <span id="guest-meta" class="muted-text small"></span>
+        </div>
+        <span class="badge">Guest View</span>
+      </div>
+      <div id="guest-files-list" class="vault-list" style="margin-top:14px;"></div>
+      <div id="guest-chats-section" class="hidden" style="margin-top:18px;">
+        <h3 class="sub-heading">Shared Chats</h3>
+        <div id="guest-chats-list" class="chat-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unpaired Device Lock / 2-Way Verification Screen -->
+  <div id="pair-lock-overlay" class="pair-overlay hidden">
+    <div class="pair-card">
+      <img src="/icon.svg" alt="Booster" style="width:48px;height:48px;border-radius:12px;" />
+      <h2 style="margin:10px 0 4px;">Pair This Device</h2>
+      <p class="muted-text small">
+        This Booster hub is private and isolated. Enter the 6-digit code from your <strong>Master Laptop</strong>, then approve this device's 4-digit code on the Laptop.
+      </p>
+      <div id="pair-step-1" class="pair-form">
+        <input id="pair-device-name-input" type="text" placeholder="Device Name (e.g. My Phone)" />
+        <input id="pair-master-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from Laptop" />
+        <button id="pair-request-btn" class="btn btn-primary">Request Pairing</button>
+      </div>
+      <div id="pair-step-2" class="hidden">
+        <p class="muted-text small">Confirm this 4-digit code matches what appears on your Master Laptop:</p>
+        <div id="pair-confirm-code-display" class="pair-code-big">----</div>
+        <p id="pair-wait-status" class="muted-text small">Waiting for Master Laptop approval...</p>
+      </div>
+      <p id="pair-error-msg" class="small" style="color:var(--danger);margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <!-- Master Device Pairing & 2-Way Approval Modal -->
+  <div id="master-pair-modal" class="pair-overlay hidden">
+    <div class="pair-card">
+      <h2 style="margin:0 0 6px;">Pair New Device (2-Way Verification)</h2>
+      <p class="muted-text small">Step 1: Enter this 6-digit code on your new device:</p>
+      <div id="master-generated-code" class="pair-code-big">------</div>
+      <div id="master-incoming-box" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <p class="small"><strong>Incoming Device:</strong> <span id="incoming-dev-name"></span> (<span id="incoming-dev-ip"></span>)</p>
+        <p class="muted-text small">Step 2: Verify the phone shows this 4-digit code:</p>
+        <div id="incoming-confirm-code" class="pair-code-big" style="font-size:1.8rem;">----</div>
+        <div style="display:flex; gap:10px; justify-content:center;">
+          <button id="master-approve-btn" class="btn btn-primary">Approve Device</button>
+          <button id="master-reject-btn" class="btn btn-danger">Reject</button>
+        </div>
+      </div>
+      <button id="close-pair-modal-btn" class="btn btn-ghost btn-sm" style="margin-top:14px;">Close</button>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/idb.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "appId": "com.booster.localhub",
+  "appName": "Booster",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

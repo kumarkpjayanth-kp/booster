@@ -296,7 +296,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/api/master/login') {
-      if (!isLocalhostReq(req)) return sendJson(res, 403, { error: 'Master login is only allowed on the Master Laptop' });
       const authRow = db.getMasterAuth();
       if (!authRow) return sendJson(res, 400, { error: 'Master not configured yet' });
       const raw = await readBody(req);

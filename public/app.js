@@ -1406,6 +1406,19 @@
       $('master-auth-overlay').classList.add('hidden');
       $('pair-lock-overlay').classList.remove('hidden');
     });
+    if ($('pair-role-tab-master')) {
+      $('pair-role-tab-master').addEventListener('click', () => {
+        $('role-tab-master').classList.add('active');
+        $('role-tab-child').classList.remove('active');
+        $('pair-lock-overlay').classList.add('hidden');
+        $('master-auth-overlay').classList.remove('hidden');
+        if ($('master-setup-form').classList.contains('hidden')) {
+          $('master-login-form').classList.remove('hidden');
+          $('master-auth-title').textContent = 'Unlock Master Account';
+          $('master-auth-desc').textContent = 'Enter your Master Passkey or Recovery Key to continue.';
+        }
+      });
+    }
 
     // Settings Tab Controls
     $('theme-swatches').addEventListener('click', async (e) => {
@@ -1686,18 +1699,31 @@
     const doMasterLogin = async () => {
       const secret = $('master-login-secret').value;
       $('master-auth-error').textContent = '';
-      const res = await fetch('/api/master/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secret }),
-      });
-      const data = await res.json();
-      if (!res.ok) return ($('master-auth-error').textContent = data.error || 'Invalid Passkey or Recovery Key');
-      sessionStorage.setItem('booster_master_token', data.token);
-      await IDB.setMeta('masterOfflineUnlocked', true);
-      state.deviceToken = data.token;
-      $('master-auth-overlay').classList.add('hidden');
-      startAuthenticatedApp();
+      if (!state.serverBaseUrl && location.hostname === 'localhost') {
+        const urlRaw = $('pair-server-url-input') ? $('pair-server-url-input').value.trim() : '';
+        if (urlRaw) {
+          state.serverBaseUrl = normalizeServerUrl(urlRaw);
+          await IDB.setMeta('serverBaseUrl', state.serverBaseUrl);
+        } else {
+          await autoDiscoverServer(false);
+        }
+      }
+      try {
+        const res = await fetch(apiUrl('/api/master/login'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ secret }),
+        });
+        const data = await res.json();
+        if (!res.ok) return ($('master-auth-error').textContent = data.error || 'Invalid Passkey or Recovery Key');
+        sessionStorage.setItem('booster_master_token', data.token);
+        await IDB.setMeta('masterOfflineUnlocked', true);
+        state.deviceToken = data.token;
+        $('master-auth-overlay').classList.add('hidden');
+        startAuthenticatedApp();
+      } catch {
+        $('master-auth-error').textContent = 'Cannot reach Master Laptop. Set Laptop IP in Child tab first.';
+      }
     };
     $('master-login-btn').addEventListener('click', doMasterLogin);
     $('master-login-secret').addEventListener('keydown', (e) => {

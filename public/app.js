@@ -46,6 +46,19 @@
     return h;
   }
 
+  function normalizeServerUrl(raw = '') {
+    let s = String(raw || '').trim().replace(/\/+$/, '');
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) s = `http://${s}`;
+    try {
+      const u = new URL(s);
+      if (!u.port && u.protocol === 'http:') u.port = '3456';
+      return u.origin;
+    } catch {
+      return s;
+    }
+  }
+
   function apiUrl(url) {
     if (!url || /^https?:\/\//i.test(url)) return url;
     const base = (state.serverBaseUrl || '').replace(/\/+$/, '');
@@ -449,10 +462,35 @@
         state.serverBaseUrl = candidate;
         await IDB.setMeta('serverBaseUrl', candidate);
         if ($('server-url-input')) $('server-url-input').value = candidate;
+        if ($('pair-server-url-input')) $('pair-server-url-input').value = candidate;
         connectLocalChannel();
         syncWithServer();
         if (showToast) toast(candidate ? `Connected to ${candidate}` : 'Connected to laptop');
         return true;
+      }
+    }
+    // Fallback: fast parallel scan of common Wi-Fi / hotspot subnets when user triggers Auto-Find
+    if (showToast) toast('Scanning Wi-Fi for Master Laptop...');
+    const subnets = ['192.168.1', '192.168.0', '192.168.43', '192.168.137', '192.168.29'];
+    for (const sub of subnets) {
+      for (let start = 1; start <= 254; start += 32) {
+        const batch = [];
+        for (let i = start; i < start + 32 && i <= 254; i++) {
+          const url = `http://${sub}.${i}:3456`;
+          batch.push(probeServerUrl(url, 650).then((ok) => (ok ? url : null)));
+        }
+        const results = await Promise.all(batch);
+        const found = results.find(Boolean);
+        if (found) {
+          state.serverBaseUrl = found;
+          await IDB.setMeta('serverBaseUrl', found);
+          if ($('server-url-input')) $('server-url-input').value = found;
+          if ($('pair-server-url-input')) $('pair-server-url-input').value = found;
+          connectLocalChannel();
+          syncWithServer();
+          if (showToast) toast(`Found Laptop at ${found}`);
+          return true;
+        }
       }
     }
     if (showToast) toast('Laptop not found on current Wi-Fi / Bluetooth');
@@ -1531,7 +1569,21 @@
     });
 
     // Two-Way Device Pairing (Remote Phone)
+    if ($('pair-auto-find-btn')) {
+      $('pair-auto-find-btn').addEventListener('click', async () => {
+        $('pair-error-msg').textContent = 'Scanning Wi-Fi for Master Laptop...';
+        const ok = await autoDiscoverServer(true);
+        $('pair-error-msg').textContent = ok ? '' : 'Could not auto-find Laptop. Enter its IP from Wi-Fi Sync tab (e.g. 192.168.1.5).';
+      });
+    }
+
     $('pair-request-btn').addEventListener('click', async () => {
+      const urlRaw = $('pair-server-url-input') ? $('pair-server-url-input').value.trim() : '';
+      if (urlRaw) {
+        state.serverBaseUrl = normalizeServerUrl(urlRaw);
+        await IDB.setMeta('serverBaseUrl', state.serverBaseUrl);
+        if ($('server-url-input')) $('server-url-input').value = state.serverBaseUrl;
+      }
       const masterCode = $('pair-master-code-input').value.trim();
       const devName = $('pair-device-name-input').value.trim() || state.deviceName;
       $('pair-error-msg').textContent = '';
@@ -1539,9 +1591,14 @@
         $('pair-error-msg').textContent = 'Enter the 6-digit code shown on your Master Laptop.';
         return;
       }
+      if (!state.serverBaseUrl && location.hostname === 'localhost') {
+        $('pair-error-msg').textContent = 'Finding Master Laptop on Wi-Fi...';
+        await autoDiscoverServer(false);
+        $('pair-error-msg').textContent = '';
+      }
       const confirmCode = String(Math.floor(1000 + Math.random() * 9000));
       try {
-        const res = await fetch('/api/pair/request', {
+        const res = await fetch(apiUrl('/api/pair/request'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1567,7 +1624,7 @@
 
         const poll = setInterval(async () => {
           try {
-            const stRes = await fetch(`/api/pair/status?requestId=${encodeURIComponent(data.requestId)}`);
+            const stRes = await fetch(apiUrl(`/api/pair/status?requestId=${encodeURIComponent(data.requestId)}`));
             const st = await stRes.json();
             if (st.status === 'approved' && st.token) {
               clearInterval(poll);
@@ -1981,6 +2038,7 @@
 
     state.serverBaseUrl = await IDB.getMeta('serverBaseUrl', '');
     if ($('server-url-input')) $('server-url-input').value = state.serverBaseUrl;
+    if ($('pair-server-url-input')) $('pair-server-url-input').value = state.serverBaseUrl;
 
     state.deviceToken = sessionStorage.getItem('booster_master_token') || (await IDB.getMeta('deviceToken', ''));
     const masterOfflineUnlocked = await IDB.getMeta('masterOfflineUnlocked', false);

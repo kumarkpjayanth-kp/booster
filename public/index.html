@@ -593,6 +593,10 @@
         This Booster hub is private and isolated. Enter the 6-digit code from your <strong>Master Laptop</strong>, then approve this device's 4-digit code on the Laptop.
       </p>
       <div id="pair-step-1" class="pair-form">
+        <div class="inline-edit" style="width:100%;">
+          <input id="pair-server-url-input" type="text" placeholder="Laptop IP or URL (e.g. 192.168.1.5)" style="flex:1;" />
+          <button id="pair-auto-find-btn" type="button" class="btn btn-sm btn-secondary">Auto-Find</button>
+        </div>
         <input id="pair-device-name-input" type="text" placeholder="Device Name (e.g. My Phone)" />
         <input id="pair-master-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from Laptop" />
         <button id="pair-request-btn" class="btn btn-primary">Request Pairing</button>
